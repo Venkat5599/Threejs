@@ -1,4 +1,4 @@
-import { useCursor, useTexture } from "@react-three/drei";
+import { useCursor, useTexture, Text } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useAtom } from "jotai";
 import { easing } from "maath";
@@ -70,36 +70,23 @@ pageGeometry.setAttribute(
 const whiteColor = new Color("white");
 const emissiveColor = new Color("orange");
 
-const pageMaterials = [
-  new MeshStandardMaterial({
-    color: whiteColor,
-  }),
-  new MeshStandardMaterial({
-    color: "#111",
-  }),
-  new MeshStandardMaterial({
-    color: whiteColor,
-  }),
-  new MeshStandardMaterial({
-    color: whiteColor,
-  }),
-];
+const Page = ({ number, front, back, page, opened, bookClosed, floralTexture, ...props }) => {
+  // Conditionally load textures only for inner pages
+  const texturesToLoad = [];
+  if (number !== 0) texturesToLoad.push(`/textures/${front}.jpg`);
+  if (number !== pages.length - 1) texturesToLoad.push(`/textures/${back}.jpg`);
+  
+  const loadedTextures = useTexture(texturesToLoad);
+  let picture, picture2;
+  if (number !== 0) {
+    picture = loadedTextures[0];
+    picture.colorSpace = SRGBColorSpace;
+  }
+  if (number !== pages.length - 1) {
+    picture2 = loadedTextures[number !== 0 ? 1 : 0];
+    picture2.colorSpace = SRGBColorSpace;
+  }
 
-pages.forEach((page) => {
-  useTexture.preload(`/textures/${page.front}.jpg`);
-  useTexture.preload(`/textures/${page.back}.jpg`);
-  useTexture.preload(`/textures/book-cover-roughness.jpg`);
-});
-
-const Page = ({ number, front, back, page, opened, bookClosed, ...props }) => {
-  const [picture, picture2, pictureRoughness] = useTexture([
-    `/textures/${front}.jpg`,
-    `/textures/${back}.jpg`,
-    ...(number === 0 || number === pages.length - 1
-      ? [`/textures/book-cover-roughness.jpg`]
-      : []),
-  ]);
-  picture.colorSpace = picture2.colorSpace = SRGBColorSpace;
   const group = useRef();
   const turnedAt = useRef(0);
   const lastOpened = useRef(opened);
@@ -123,30 +110,29 @@ const Page = ({ number, front, back, page, opened, bookClosed, ...props }) => {
     const skeleton = new Skeleton(bones);
 
     const materials = [
-      ...pageMaterials,
       new MeshStandardMaterial({
         color: whiteColor,
-        map: picture,
-        ...(number === 0
-          ? {
-              roughnessMap: pictureRoughness,
-            }
-          : {
-              roughness: 0.1,
-            }),
+      }),
+      new MeshStandardMaterial({
+        color: "#111",
+      }),
+      new MeshStandardMaterial({
+        color: whiteColor,
+      }),
+      new MeshStandardMaterial({
+        color: whiteColor,
+      }),
+      new MeshStandardMaterial({
+        color: whiteColor,
+        map: number === 0 ? floralTexture : picture,
+        roughness: 0.1,
         emissive: emissiveColor,
         emissiveIntensity: 0,
       }),
       new MeshStandardMaterial({
         color: whiteColor,
-        map: picture2,
-        ...(number === pages.length - 1
-          ? {
-              roughnessMap: pictureRoughness,
-            }
-          : {
-              roughness: 0.1,
-            }),
+        map: number === pages.length - 1 ? floralTexture : picture2,
+        roughness: 0.1,
         emissive: emissiveColor,
         emissiveIntensity: 0,
       }),
@@ -158,7 +144,7 @@ const Page = ({ number, front, back, page, opened, bookClosed, ...props }) => {
     mesh.add(skeleton.bones[0]);
     mesh.bind(skeleton);
     return mesh;
-  }, []);
+  }, [floralTexture]);
 
   // useHelper(skinnedMeshRef, SkeletonHelper, "red");
 
@@ -265,6 +251,7 @@ const Page = ({ number, front, back, page, opened, bookClosed, ...props }) => {
 export const Book = ({ ...props }) => {
   const [page] = useAtom(pageAtom);
   const [delayedPage, setDelayedPage] = useState(page);
+  const floralTexture = useTexture("/textures/Black and Gold Watercolor Floral Background Poster.png");
 
   useEffect(() => {
     let timeout;
@@ -295,17 +282,33 @@ export const Book = ({ ...props }) => {
   }, [page]);
 
   return (
-    <group {...props} rotation-y={-Math.PI / 2}>
-      {[...pages].map((pageData, index) => (
-        <Page
-          key={index}
-          page={delayedPage}
-          number={index}
-          opened={delayedPage > index}
-          bookClosed={delayedPage === 0 || delayedPage === pages.length}
-          {...pageData}
-        />
-      ))}
-    </group>
+    <>
+      {/* Book */}
+      <group {...props} rotation-y={-Math.PI / 2}>
+        {[...pages].map((pageData, index) => (
+          <Page
+            key={index}
+            page={delayedPage}
+            number={index}
+            opened={delayedPage > index}
+            bookClosed={delayedPage === 0 || delayedPage === pages.length}
+            floralTexture={floralTexture}
+            {...pageData}
+          />
+        ))}
+      </group>
+
+      {/* Background text */}
+      <Text
+        position={[0, -2.5, 0]}
+        fontSize={0.2}
+        color="#D4AF37"
+        anchorX="center"
+        anchorY="middle"
+        maxWidth={6}
+      >
+        Komari Venkata Ramana's Story Telling Website
+      </Text>
+    </>
   );
 };
